@@ -1,0 +1,22 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Launcher: installs (first run) and enters CyberLinux inside Termux
+set -e
+ROOT="$HOME/cyberlinux-rootfs"
+URL="${CYBERLINUX_URL:-https://github.com/YOURUSER/cyberlinux/releases/latest/download/cyberlinux-arm64.tar.xz}"
+
+if [ ! -d "$ROOT/bin" ]; then
+  pkg install -y proot tar xz-utils curl
+  mkdir -p "$ROOT"
+  curl -L "$URL" -o "$HOME/cyberlinux.tar.xz"
+  proot --link2symlink tar -xJf "$HOME/cyberlinux.tar.xz" -C "$ROOT" --exclude='dev/*' || true
+  rm -f "$HOME/cyberlinux.tar.xz"
+  echo "nameserver 1.1.1.1" > "$ROOT/etc/resolv.conf"
+fi
+
+unset LD_PRELOAD
+exec proot --link2symlink -0 -r "$ROOT" \
+  -b /dev -b /proc -b /sys -b /dev/urandom:/dev/random \
+  -b "$HOME:/root/termux-home" -w /root \
+  /usr/bin/env -i HOME=/root TERM="$TERM" LANG=C.UTF-8 \
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  /bin/bash --login
